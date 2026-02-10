@@ -1,8 +1,5 @@
-# -*- coding: utf-8 -*-
 """
-Created on Wed Feb  4 15:11:46 2026
-
-@author: lawja
+DAG for the Data Engineering Technical Test
 """
 
 from datetime import datetime, timedelta
@@ -10,8 +7,6 @@ from airflow import DAG
 from airflow.providers.postgres.operators.postgres import PostgresOperator
 from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.operators.python import PythonOperator
-from airflow.exceptions import AirflowFailException
-import psycopg2
 import pandas as pd
 from collections import defaultdict
 import os
@@ -42,13 +37,13 @@ dag = DAG(
     
 '''
 Task 3:
-        1. Fetch number of orders and items form detailed_orders grouped by month.
-        2. Fetch product_ids grouped by product_category. This will be used to group the monthly items sold according to category.
-        3. For each month, count the number of product_ids belonging to each product_category. 
-        4. Predict the orders for next month by computing the Simple Moving Average prdiction on the number of orders in previous months.
-        5. For ech product category, predict the number of unit sales for next month by computing the Simple Moving Average prdiction on the number of items sold in previous months.
-        6. Create a new table called predictions if the table does not exist, otherwise truncate the table.
-        7. Populate the predictions table with the computed predictions.
+    1. Fetch number of orders and items from detailed_orders table grouped by month.
+    2. Fetch product_ids grouped by product_category. This will be used to group the monthly items sold according to category.
+    3. For each month, sum the quantity of the items sold belonging to each product_category. 
+    4. Predict the orders for next month by computing the Simple Moving Average prediction on the number of orders in previous months.
+    5. For each product category, predict the number of unit sales for next month by computing the Simple Moving Average prediction on the number of items sold in previous months.
+    6. Create a new table called predictions if the table does not exist, otherwise truncate the table.
+    7. Populate the predictions table with the computed predictions.
 '''
 def compute_predictions():
     # read SQL queries from files
@@ -80,7 +75,7 @@ def compute_predictions():
     # get product ids for each product category
     category_data = pg_hook.get_records(sql_product_category_query)  
     
-    # get montly totals for the orders and product categories
+    # get monthly totals for the orders and product categories
     order_totals = []
     category_totals = defaultdict(list)
     for d in month_data:
@@ -89,21 +84,21 @@ def compute_predictions():
         # get monthly sales per product category        
         # convert array of json objects containing monthly items sold to DataFrame
         df = pd.DataFrame(d[2])
-        # compute monthly units sold for all product categories 
+        # compute monthly quantity sold for all product categories 
         for c in category_data:
             # filter for the category's product_ids             
             filtered_df = df[df['product_id'].isin(c[1])]
-            # compute the monthly units sold for the category
+            # compute the monthly quantity sold for the category
             category_totals[c[0]].append(filtered_df['quantity'].sum())
     
-    # compute Simple Moving Average prdiction for the number of orders and product categories
+    # compute Simple Moving Average prediction for the number of orders and product categories
     predictions = []
     predictions.append(( "monthly_orders_prediction", round(sum(order_totals)/len(order_totals)) ))
     print(f"{predictions[-1][0]}: {predictions[-1][1]}")
-    for c in category_data:
-        predictions.append(( "category_" + c[0] + "_prediction", round(sum(c[1])/len(c[1])) ))
+    for c in category_totals:
+        predictions.append(( "category_" + c + "_prediction", round(sum(category_totals[c])/len(category_totals[c])) ))
         print(f"{predictions[-1][0]}: {predictions[-1][1]}")
-    # Cceate predictions table if the it does not exist, otherwise truncate the table.
+    # Create predictions table if the it does not exist, otherwise truncate the table.
     pg_hook.run(sql_create_table)
     # save predictions in prediction table
     pg_hook.insert_rows(table='predictions', rows=predictions, target_fields=['name', 'amount'])
@@ -152,12 +147,12 @@ get_predictions = PythonOperator(
 # =============================================================================
 
 '''
-All tasks are dependent on check_connection.
-get_predictions is dependent on create_detailed_orders.
-create_order_tracking is independent of create_detailed_orders and get_predictions
+- All tasks are dependent on check_connection.
+- get_predictions is dependent on create_detailed_orders.
+- create_order_tracking is independent of create_detailed_orders and get_predictions
 '''
+
 check_connection >> create_detailed_orders 
 check_connection >> create_order_tracking 
 check_connection >> create_detailed_orders >> get_predictions
-
 

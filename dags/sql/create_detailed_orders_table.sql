@@ -1,9 +1,9 @@
 /*
 TASK 1: Create detailed_orders table
 	1. Create a new table called detailed_orders if the table does not exist, otherwise truncate the table.
-	2. Combine order items according to order_id & create array of json objects called items
-	3. Join the orders table and items column created in 2.
-	4. Change the order_date format to epoch time and rename to order_date_epoch.
+    2. Combine order items according to order_id and create an array of json objects called items. This groups items belonging to the same order into a single array.
+    3. Join the orders table and items column created in 2.
+    4. Change the order_date format to epoch time and rename to order_date_epoch.
 */
 
 DO $$
@@ -35,7 +35,7 @@ BEGIN
         EXTRACT(EPOCH FROM order_date) AS order_date_epoch, 
         total_amount, 
         status,
-        -- build array of json objects containg order item data
+        -- build array of json objects containing order item data
         json_agg(
             json_build_object(
                 'product_id', i.product_id,

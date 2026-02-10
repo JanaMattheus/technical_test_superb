@@ -1,10 +1,10 @@
 /*
 TASK 2: create order_tracking table
     1. Create a new table called order_tracking if the table does not exist, otherwise truncate the table.
-	2. Group entires by status
-	3. Count the number of entries per status as order_count
-	4. Sum the total_amount per status as total_value
-	5. Save the current date & time as last_update
+    2. Group entries by status.
+    3. Count the number of entries per status as order_count.
+    4. Sum the total_amount per status as total_value.
+    5. Save the current date & time as last_update.
 */
 
 DO $$
